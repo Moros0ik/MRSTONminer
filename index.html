@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>CRY Farm</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#07060f;--card:#16142a;--card2:#1f1c3a;--text:#f2f0ff;--muted:#8d89b0;--accent:#7c5cff;--accent2:#4ea1ff;--ok:#35d07f;--bad:#ff5d73;--line:#2a2750}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.35 -apple-system,system-ui,Segoe UI,Roboto,sans-serif}
+body{padding:16px 16px calc(96px + env(safe-area-inset-bottom))}
+h1{font-size:30px;margin:8px 0 6px}
+.muted{color:var(--muted);font-size:14px}
+.card{background:var(--card);border-radius:20px;padding:16px;margin:12px 0}
+.row{display:flex;align-items:center;gap:12px}
+.grow{flex:1;min-width:0}
+.chip{background:var(--card2);border-radius:999px;padding:6px 12px;font-size:14px;color:var(--muted);white-space:nowrap}
+.btn{border:0;border-radius:14px;padding:13px 16px;font-size:16px;font-weight:600;background:var(--card2);color:var(--accent2);cursor:pointer;width:100%}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.small{width:auto;padding:9px 14px;font-size:15px}
+.btn:disabled{opacity:.45}
+.btns{display:flex;gap:10px}
+.big{font-size:44px;font-weight:800;letter-spacing:-1px}
+.big small,.mid small{font-size:15px;color:var(--muted);font-weight:600;letter-spacing:0}
+.mid{font-size:32px;font-weight:800}
+.fanwrap{width:min(78vw,300px);margin:10px auto}
+.blades{animation:spin 5s linear infinite}
+.idle .blades{animation-play-state:paused}
+@keyframes spin{to{transform:rotate(360deg)}}
+.center{text-align:center}
+.list .item{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid var(--line)}
+.list .item:first-child{border-top:0}
+.ico{width:42px;height:42px;border-radius:12px;background:var(--accent);display:grid;place-items:center;font-size:20px;flex:none}
+.ico.g{background:#f0a020}.ico.r{background:#ff5d3d}.ico.b{background:#1e90ff}
+.bar{height:6px;border-radius:6px;background:var(--card2);overflow:hidden;margin:10px 0}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#ff4d78)}
+.pos{color:var(--ok)}.warn{color:#f0a020}
+.nav{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;background:rgba(31,28,58,.92);backdrop-filter:blur(16px);border-radius:28px;padding:6px;border:1px solid var(--line)}
+.nav button{flex:1;background:none;border:0;color:var(--muted);padding:8px 0;border-radius:22px;font-size:12px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:3px}
+.nav button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav button.on{background:var(--card);color:var(--accent2)}
+.page{display:none}.page.on{display:block}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;z-index:20}
+.overlay.on{display:flex}
+.sheet{background:var(--card);width:100%;border-radius:24px 24px 0 0;padding:18px 16px calc(24px + env(safe-area-inset-bottom))}
+.sheet h3{margin:0 0 4px}
+.pay{display:flex;align-items:center;gap:12px;padding:14px;border-radius:16px;background:var(--card2);margin-top:10px;cursor:pointer}
+.pay.off{opacity:.4;pointer-events:none}
+.toast{position:fixed;left:16px;right:16px;top:calc(12px + env(safe-area-inset-top));background:var(--ok);color:#04150c;padding:12px 14px;border-radius:14px;font-weight:600;z-index:30;display:none}
+.toast.bad{background:var(--bad);color:#fff}
+.stats{display:flex;gap:8px;margin-top:12px}
+.stat{flex:1;background:var(--card2);border-radius:14px;padding:10px;text-align:center}
+.stat b{display:block;font-size:20px}
+.price{font-weight:700;color:var(--accent2)}
+</style>
+</head>
+<body>
+<div id="toast" class="toast"></div>
+
+<section id="p-mining" class="page on">
+  <div class="card">
+    <div class="row">
+      <div class="grow"><div class="muted">Баланс</div><div class="mid"><span id="bal">0</span> <small class="cur"></small></div></div>
+      <div class="chip" id="srvChip">0 серверов</div>
+    </div>
+  </div>
+  <div class="fanwrap idle" id="fanwrap">
+    <svg viewBox="-100 -100 200 200" width="100%">
+      <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a98bff"/><stop offset="1" stop-color="#4326c9"/></linearGradient>
+      <radialGradient id="glow"><stop offset="0.7" stop-color="#7c5cff" stop-opacity=".0"/><stop offset="1" stop-color="#7c5cff" stop-opacity=".35"/></radialGradient></defs>
+      <circle r="99" fill="url(#glow)"/>
+      <circle r="92" fill="#100d26" stroke="#3b2f8f" stroke-width="2"/>
+      <g class="blades" id="blades"></g>
+      <circle r="15" fill="#1b1540" stroke="#9a80ff" stroke-width="2"/>
+      <path d="M-6 -4h12l-6 10z" fill="#c9baff"/>
+    </svg>
+  </div>
+  <div class="center">
+    <div class="big"><span id="counter">0.000000</span> <small class="cur"></small></div>
+    <div class="muted" id="hashLine"></div>
+    <div class="muted" id="dayLine"></div>
+  </div>
+  <div class="btns" style="margin-top:16px">
+    <button class="btn primary" id="claimBtn" onclick="doClaim()">Забрать</button>
+    <button class="btn" onclick="go('servers')">Мои серверы</button>
+  </div>
+</section>
+
+<section id="p-servers" class="page">
+  <h1>Мои серверы</h1>
+  <div class="muted">Сервер майнит, пока аренда активна. Следите за сроком и продлевайте вовремя.</div>
+  <div class="card list">
+    <div class="item"><div class="ico">⚡</div><div class="grow"><b id="sHash">0 GH/s</b><div class="muted" id="sCount"></div></div></div>
+    <div class="item" id="feeRow"></div>
+  </div>
+  <div class="muted" style="margin-top:18px">АРЕНДА</div>
+  <div id="rentals"></div>
+  <button class="btn" style="margin-top:6px" onclick="go('shop')">Арендовать ещё сервер</button>
+</section>
+
+<section id="p-missions" class="page">
+  <h1>Задания</h1>
+  <div class="card list" id="missionList"></div>
+  <div class="muted">Награды зачисляются сразу после выполнения.</div>
+</section>
+
+<section id="p-shop" class="page">
+  <h1>Магазин</h1>
+  <div class="muted">Серверы</div>
+  <div class="card list" id="shopList"></div>
+  <div class="muted" id="refillNote"></div>
+</section>
+
+<nav class="nav" id="nav">
+  <button data-p="mining" class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12c0-4 2-6 5-6M12 12c4 0 6 2 6 5M12 12c0 4-2 6-5 6M12 12c-4 0-6-2-6-5"/></svg>Майнинг</button>
+  <button data-p="servers"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Серверы</button>
+  <button data-p="missions"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Задания</button>
+  <button data-p="shop"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/></svg>Магазин</button>
+</nav>
+
+<div class="overlay" id="ov" onclick="if(event.target===this)closePay()">
+  <div class="sheet">
+    <h3 id="payTitle"></h3>
+    <div class="muted" id="payDesc"></div>
+    <div class="pay" id="payCry" onclick="pay('cry')"><div class="ico g">◎</div><div class="grow"><b>За <span class="cur"></span></b><div class="muted" id="payBal"></div></div><div class="price" id="payCryPrice"></div></div>
+    <div class="pay" id="payStars" onclick="pay('stars')"><div class="ico b">★</div><div class="grow"><b>Telegram Stars</b><div class="muted">Оплата внутри Telegram</div></div><div class="price" id="payStarsPrice"></div></div>
+    <button class="btn" style="margin-top:12px" onclick="closePay()">Закрыть</button>
+  </div>
+</div>
+
+<script>
+const tg = window.Telegram && Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); try{tg.setHeaderColor('#07060f');tg.setBackgroundColor('#07060f');}catch(e){} }
+const DEV = new URLSearchParams(location.search).get('dev');   // для проверки в браузере: ?dev=123
+const $ = s => document.querySelector(s);
+let S = null, fetchedAt = 0, cur = null;
+
+async function api(path, body = {}) {
+  const h = {'Content-Type': 'application/json'};
+  if (tg && tg.initData) h['X-Init-Data'] = tg.initData; else if (DEV) h['X-Dev-User'] = DEV;
+  const r = await fetch('/api/' + path, {method: 'POST', headers: h, body: JSON.stringify(body)});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Ошибка ' + r.status);
+  return j;
+}
+function apply(j) { if (j.state) { S = j.state; fetchedAt = performance.now() / 1000; render(); } if (j.msg) toast(j.msg); }
+async function act(path, body) { try { apply(await api(path, body)); } catch (e) { toast(e.message, true); } }
+function toast(m, bad) { const t = $('#toast'); t.textContent = m; t.className = 'toast' + (bad ? ' bad' : ''); t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = 'none', 2800); }
+const fmt = (n, d = 4) => Number(n).toFixed(d);
+function dur(s) { s = Math.max(0, Math.floor(s)); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d} д ${h} ч` : h ? `${h} ч ${m} мин` : `${m} мин`; }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+
+function go(p) {
+  document.querySelectorAll('.page').forEach(e => e.classList.toggle('on', e.id === 'p-' + p));
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => go(b.dataset.p));
+
+(function blades() {
+  let h = '';
+  for (let i = 0; i < 7; i++) h += `<path transform="rotate(${i * 360 / 7})" d="M0 0C12-26 44-60 10-84C-22-66-30-28 0 0Z" fill="url(#g)" stroke="#d9ccff" stroke-opacity=".35" stroke-width="1.2"/>`;
+  $('#blades').innerHTML = h;
+})();
+
+function render() {
+  document.querySelectorAll('.cur').forEach(e => e.textContent = S.currency);
+  $('#bal').textContent = fmt(S.balance);
+  $('#srvChip').textContent = S.active_servers + ' ' + (S.active_servers === 1 ? 'сервер' : 'серверов');
+  $('#fanwrap').classList.toggle('idle', S.active_servers === 0);
+  $('#blades').style.animationDuration = Math.max(1.2, 6 - S.active_servers * 0.6) + 's';
+  $('#hashLine').textContent = `${S.hashrate.toLocaleString('ru')} GH/s · комиссия ${S.fee_percent}%`;
+  const fullTxt = S.full_in > 0 ? `полное через ${dur(S.full_in)}` : 'хранилище заполнено, заберите';
+  $('#dayLine').textContent = `≈ ${fmt(S.rate_per_day, 3)} ${S.currency} в сутки · ${fullTxt}`;
+  $('#claimBtn').disabled = S.active_servers === 0;
+
+  // серверы
+  $('#sHash').textContent = S.hashrate.toLocaleString('ru') + ' GH/s';
+  $('#sCount').textContent = S.active_servers + ' активных';
+  $('#feeRow').innerHTML = S.fee_removed
+    ? `<div class="ico g">🎁</div><div class="grow"><b>Без комиссии</b><div class="muted">Комиссия отключена навсегда</div></div>`
+    : `<div class="ico g">🎁</div><div class="grow"><b>Комиссия сервиса</b><div class="muted">${S.fee_percent}% с добычи, можно убрать навсегда</div></div><button class="btn small" onclick='openPay("fee",0,"Без комиссии","Навсегда убрать комиссию",${S.fee_offer.price},${S.fee_offer.stars})'>${S.fee_offer.price} ${S.currency}</button>`;
+  $('#rentals').innerHTML = S.servers.length ? S.servers.map(s => `
+    <div class="card">
+      <div class="row"><div class="ico">⚙</div><div class="grow"><b>${esc(s.name)}</b><div class="muted">${s.hashrate} GH/s</div></div>
+      <div class="${s.active ? '' : 'warn'}"><b>${s.active ? dur(s.seconds_left) : 'истёк'}</b></div></div>
+      <div class="bar"><i style="width:${(s.progress * 100).toFixed(1)}%"></i></div>
+      ${s.upgrade ? `<div class="muted">Апгрейд → ${esc(s.upgrade.name)} · ${s.upgrade.hashrate} GH/s</div>` : ''}
+      <div class="btns" style="margin-top:10px">
+        ${s.upgrade ? `<button class="btn" onclick='openPay("upgrade",${s.id},"Апгрейд сервера","${esc(s.upgrade.name)}",${s.upgrade.price},${s.upgrade.stars})'>Апгрейд · ${s.upgrade.price}</button>` : ''}
+        ${s.renew ? `<button class="btn" onclick='openPay("renew",${s.id},"Продление","+${S.rental_days} дней аренды",${s.renew.price},${s.renew.stars})'>Продлить · ${s.renew.price}</button>` : ''}
+      </div>
+    </div>`).join('') : `<div class="card center muted">Серверов пока нет. Арендуйте первый в магазине.</div>`;
+
+  // магазин
+  $('#shopList').innerHTML = S.shop.map(t => `
+    <div class="item"><div class="ico">⚙</div>
+      <div class="grow"><b>${esc(t.name)}</b><div class="pos">≈ ${fmt(t.per_day, 2)} ${S.currency}/сутки</div>
+      <div class="muted">${t.hashrate} GH/s · ${t.qty > 0 ? 'осталось ' + t.qty : '<span class=warn>нет в наличии</span>'}</div></div>
+      <button class="btn small" ${t.qty > 0 ? '' : 'disabled'} onclick='openPay("buy",${t.id},"Аренда сервера","${esc(t.name)} на ${S.rental_days} дней",${t.price},${t.stars})'>${t.price}</button>
+    </div>`).join('');
+  $('#refillNote').textContent = `Срок аренды ${S.rental_days} дней. Склад обновляется каждый день в 12:00 по Москве (через ${dur(S.next_refill_in)}). Добыча случайно меняется от часа к часу.`;
+
+  // задания
+  const R = S.referral;
+  let m = `<div class="item"><div class="ico r">🎁</div><div class="grow"><b>Ежедневный бонус</b><div class="muted">+${S.daily.reward} ${S.currency}</div></div>
+    <button class="btn small" ${S.daily.available ? '' : 'disabled'} onclick="act('daily')">${S.daily.available ? 'Забрать' : 'Завтра'}</button></div>`;
+  m += S.tasks.map(t => `<div class="item"><div class="ico b">✈</div><div class="grow"><b>${esc(t.title)}</b><div class="muted">+${t.reward} ${S.currency}</div></div>
+    <button class="btn small" ${t.done ? 'disabled' : ''} onclick='doTask("${esc(t.id)}","${esc(t.url || '')}")'>${t.done ? 'Готово' : 'Выполнить'}</button></div>`).join('');
+  m += `<div class="item" style="display:block">
+      <div class="row"><div class="ico g">👥</div><div class="grow"><b>Пригласить друга</b>
+      <div class="muted">+${R.join_reward} ${S.currency}, когда друг зашёл по ссылке<br>+${R.buy_reward} ${S.currency}, когда друг купил сервер${R.stars_only ? ' за Stars' : ''}</div></div></div>
+      <div class="btns" style="margin-top:12px"><button class="btn primary" onclick="invite()">Пригласить</button><button class="btn" onclick="copyLink()">Скопировать ссылку</button></div>
+      <div class="stats"><div class="stat"><b>${R.friends}</b><span class="muted">друзей</span></div><div class="stat"><b>${R.bought}</b><span class="muted">купили</span></div><div class="stat"><b>${fmt(R.earned, 2)}</b><span class="muted">заработано</span></div></div>
+    </div>`;
+  $('#missionList').innerHTML = m;
+}
+
+async function doClaim() { await act('claim'); }
+async function doTask(id, url) { if (url) { tg ? tg.openTelegramLink(url) : window.open(url); await new Promise(r => setTimeout(r, 1500)); } act('task', {id}); }
+function invite() {
+  const link = S.referral.link, text = 'Заходи в игру, майнь CRY на серверах!';
+  const u = 'https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(text);
+  tg ? tg.openTelegramLink(u) : window.open(u);
+}
+function copyLink() {
+  const l = S.referral.link;
+  (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(() => toast('Ссылка скопирована')).catch(() => prompt('Скопируйте ссылку', l));
+}
+
+// оплата
+function openPay(kind, target, title, desc, price, stars) {
+  cur = {kind, target};
+  $('#payTitle').textContent = title; $('#payDesc').textContent = desc;
+  $('#payBal').textContent = `Баланс: ${fmt(S.balance)} ${S.currency}`;
+  $('#payCryPrice').textContent = `${price} ${S.currency}`;
+  $('#payStarsPrice').textContent = `★ ${stars}`;
+  $('#payCry').classList.toggle('off', S.balance + S.pending < price);
+  $('#ov').classList.add('on');
+}
+function closePay() { $('#ov').classList.remove('on'); }
+async function pay(method) {
+  if (!cur) return;
+  const body = {kind: cur.kind, target: cur.target, method};
+  closePay();
+  try {
+    const j = await api('pay', body);
+    if (method === 'cry') { apply(j); go('servers'); return; }
+    if (j.invoice.startsWith('dev:')) { apply(await api('dev/pay', {nonce: j.nonce})); return; }
+    tg.openInvoice(j.invoice, status => {
+      if (status === 'paid') {
+        toast('Оплата прошла, выдаём покупку…');
+        [1500, 4000, 8000].forEach(d => setTimeout(() => act('state'), d));
+      } else if (status === 'failed') toast('Оплата не прошла', true);
+    });
+  } catch (e) { toast(e.message, true); }
+}
+
+// живой счётчик добычи
+setInterval(() => {
+  if (!S) return;
+  const el = performance.now() / 1000 - fetchedAt;
+  const add = S.full_in > 0 ? S.rate_per_sec * Math.min(el, S.full_in) : 0;
+  $('#counter').textContent = fmt(S.pending + add, 6);
+}, 100);
+setInterval(() => { if (!document.hidden) act('state'); }, 60000);
+
+act('state');
+</script>
+</body>
+</html>
